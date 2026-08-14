@@ -1,7 +1,12 @@
-"""Калькулятор на FastAPI с красивым Swagger UI и примерами."""
+"""Калькулятор на FastAPI с красивым Swagger UI и визуальной страничкой."""
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+from pathlib import Path
 from pydantic import BaseModel, Field
+
+BASE = Path(__file__).parent
 
 app = FastAPI(
     title="Калькулятор API",
@@ -10,7 +15,7 @@ app = FastAPI(
         "Поддерживает +, -, *, /, ** (степень), % (остаток). "
         "Все выражения вычисляются безопасным парсером."
     ),
-    version="1.0.0",
+    version="1.1.0",
     contact={"name": "Кеплер", "url": "https://github.com/kepler-reed"},
     license_info={"name": "MIT"},
 )
@@ -22,6 +27,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# ---------- Модели ----------
 
 class CalcIn(BaseModel):
     a: float = Field(..., description="Первый операнд", examples=[10])
@@ -62,6 +68,8 @@ class ExprOut(BaseModel):
     result: float
 
 
+# ---------- Логика ----------
+
 OPS = {
     "+": lambda a, b: a + b,
     "-": lambda a, b: a - b,
@@ -84,7 +92,7 @@ def safe_eval(expr):
         )
     cleaned = cleaned.replace("^", "**")
     try:
-        result = eval(cleaned, {"__builtins__": {}}, {})  # noqa: S307
+        result = eval(cleaned, {"__builtins__": {}}, {})  # noqa: S307 — sandbox
     except ZeroDivisionError:
         raise HTTPException(status_code=400, detail="Деление на ноль")
     except Exception as e:
@@ -94,11 +102,14 @@ def safe_eval(expr):
     return float(result)
 
 
-@app.get("/", tags=["meta"], summary="Корень API")
-def root():
+# ---------- API ----------
+
+@app.get("/api", tags=["meta"], summary="Корень API")
+def root_api():
     return {
         "name": "Калькулятор API",
-        "version": "1.0.0",
+        "version": "1.1.0",
+        "ui": "/",
         "docs": "/docs",
         "openapi": "/openapi.json",
         "endpoints": ["/calc", "/expr", "/ops"],
@@ -150,3 +161,11 @@ def expr(payload: ExprIn):
 @app.get("/healthz", tags=["meta"], summary="Healthcheck")
 def healthz():
     return {"status": "ok"}
+
+
+# ---------- UI ----------
+
+# Статический UI на корне /
+@app.get("/", include_in_schema=False)
+def ui():
+    return FileResponse(BASE / "static" / "index.html")

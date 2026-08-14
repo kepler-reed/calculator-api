@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Калькулятор</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: grid;
+    place-items: center;
+    background: radial-gradient(1200px 800px at 30% 10%, #2a2a3d 0%, #0f1020 60%, #07070d 100%);
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    color: #e8e8f0;
+  }
+  .wrap { width: min(720px, 95vw); display: grid; gap: 16px; }
+  .card {
+    padding: 22px;
+    border-radius: 22px;
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.08);
+    box-shadow: 0 30px 80px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.05);
+    backdrop-filter: blur(10px);
+  }
+  .calc { display: grid; gap: 12px; }
+  .display {
+    height: 84px;
+    border-radius: 14px;
+    background: #0a0b18;
+    color: #fafaff;
+    font-size: 36px;
+    padding: 0 18px;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    overflow-x: auto;
+    border: 1px solid rgba(255,255,255,0.06);
+  }
+  .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  button {
+    height: 60px;
+    border-radius: 12px;
+    border: 1px solid rgba(255,255,255,0.06);
+    background: #1c1d33;
+    color: #f0f0fa;
+    font-size: 22px;
+    font-family: inherit;
+    cursor: pointer;
+    transition: transform 0.06s ease, background 0.15s ease;
+  }
+  button:hover { background: #262843; }
+  button:active { transform: translateY(1px) scale(0.98); }
+  button.op { background: #313569; color: #c8c8ff; }
+  button.op:hover { background: #3a3f80; }
+  button.eq { background: #4f7cff; color: white; grid-column: span 2; }
+  button.eq:hover { background: #6790ff; }
+  button.clear { background: #5a2236; color: #ffc0d0; }
+  button.clear:hover { background: #6d2a44; }
+  h1 { margin: 0 0 8px; font-size: 20px; font-weight: 500; color: #c8c8ff; }
+  p.sub { margin: 0 0 14px; font-size: 13px; color: #8a90b0; }
+  .api-panel { display: grid; gap: 10px; }
+  .api-panel input {
+    height: 44px;
+    border-radius: 10px;
+    background: #0a0b18;
+    border: 1px solid rgba(255,255,255,0.06);
+    color: #fafaff;
+    padding: 0 14px;
+    font-family: inherit;
+    font-size: 16px;
+  }
+  .api-panel button { height: 44px; }
+  .result {
+    margin-top: 8px;
+    padding: 10px 14px;
+    border-radius: 10px;
+    background: #0a0b18;
+    border: 1px solid rgba(255,255,255,0.06);
+    min-height: 44px;
+    font-size: 18px;
+    color: #c8e1ff;
+    word-break: break-all;
+  }
+  .err { color: #ff8b9b; }
+  .footer { text-align: center; font-size: 12px; color: #8a90b0; margin-top: 6px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="card calc">
+    <h1>🧮 Калькулятор</h1>
+    <p class="sub">считает на сервере (FastAPI) — кнопки + клавиатура</p>
+    <div class="display" id="display">0</div>
+    <div class="grid">
+      <button class="clear" data-act="ac">AC</button>
+      <button class="clear" data-act="del">⌫</button>
+      <button data-act="expr" data-val="(">(</button>
+      <button data-act="expr" data-val=")">)</button>
+
+      <button data-act="num" data-val="7">7</button>
+      <button data-act="num" data-val="8">8</button>
+      <button data-act="num" data-val="9">9</button>
+      <button class="op" data-act="op" data-val="/">÷</button>
+
+      <button data-act="num" data-val="4">4</button>
+      <button data-act="num" data-val="5">5</button>
+      <button data-act="num" data-val="6">6</button>
+      <button class="op" data-act="op" data-val="*">×</button>
+
+      <button data-act="num" data-val="1">1</button>
+      <button data-act="num" data-val="2">2</button>
+      <button data-act="num" data-val="3">3</button>
+      <button class="op" data-act="op" data-val="-">−</button>
+
+      <button data-act="num" data-val="0">0</button>
+      <button data-act="num" data-val=".">.</button>
+      <button class="op" data-act="op" data-val="**">xⁿ</button>
+      <button class="op" data-act="op" data-val="+">+</button>
+
+      <button class="eq" data-act="eq">=</button>
+    </div>
+  </div>
+
+  <div class="card api-panel">
+    <h1>🌐 Вычислить выражение через API</h1>
+    <p class="sub">POST /expr → JSON {"expression": "...", "result": ...}</p>
+    <input id="expr-input" placeholder="например: (2+3)*4-7" autocomplete="off">
+    <button id="expr-btn" style="background:#4f7cff;color:white;">Посчитать</button>
+    <div class="result" id="expr-result">результат появится тут</div>
+  </div>
+
+  <p class="footer">
+    API: <a href="/docs" style="color:#6790ff">/docs</a> ·
+    <a href="https://github.com/kepler-reed/calculator-api" style="color:#6790ff">исходники</a>
+  </p>
+</div>
+
+<script>
+const API = "";  // пусто = тот же origin
+const display = document.getElementById("display");
+let expr = "";
+
+function refresh() { display.textContent = expr || "0"; }
+
+function press(v) { expr += v; refresh(); }
+function setOp(op) {
+  if (!expr && op !== "-") return;
+  if (/[+\-*/%]$/.test(expr)) expr = expr.slice(0, -1);
+  expr += op; refresh();
+}
+function backspace() { expr = expr.slice(0, -1); refresh(); }
+function clearAll() { expr = ""; refresh(); }
+
+async function equals() {
+  if (!expr) return;
+  const original = expr;
+  display.textContent = "...";
+  try {
+    const r = await fetch(API + "/expr", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({expression: original}),
+    });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    const j = await r.json();
+    expr = String(j.result);
+    refresh();
+  } catch (e) {
+    display.textContent = "ошибка: " + e.message;
+    expr = "";
+  }
+}
+
+document.querySelectorAll("button[data-act]").forEach(b => {
+  b.addEventListener("click", () => {
+    const act = b.dataset.act;
+    if (act === "num") press(b.dataset.val);
+    else if (act === "op") setOp(b.dataset.val);
+    else if (act === "expr") press(b.dataset.val);
+    else if (act === "eq") equals();
+    else if (act === "ac") clearAll();
+    else if (act === "del") backspace();
+  });
+});
+
+window.addEventListener("keydown", (e) => {
+  if (e.target.tagName === "INPUT") return;
+  const k = e.key;
+  if (/^[0-9.+\-*/()]$/.test(k)) press(k);
+  else if (k === "Enter" || k === "=") equals();
+  else if (k === "Backspace") backspace();
+  else if (k === "Escape") clearAll();
+});
+
+const exprInput = document.getElementById("expr-input");
+const exprBtn = document.getElementById("expr-btn");
+const exprResult = document.getElementById("expr-result");
+
+async function runExpr() {
+  const value = exprInput.value.trim();
+  if (!value) { exprResult.textContent = "введи выражение"; return; }
+  exprResult.textContent = "...";
+  exprResult.classList.remove("err");
+  try {
+    const r = await fetch(API + "/expr", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({expression: value}),
+    });
+    if (!r.ok) {
+      const t = await r.text();
+      throw new Error("HTTP " + r.status + ": " + t);
+    }
+    const j = await r.json();
+    exprResult.textContent = `${j.expression} = ${j.result}`;
+  } catch (e) {
+    exprResult.textContent = "ошибка: " + e.message;
+    exprResult.classList.add("err");
+  }
+}
+
+exprBtn.addEventListener("click", runExpr);
+exprInput.addEventListener("keydown", (e) => { if (e.key === "Enter") runExpr(); });
+refresh();
+</script>
+</body>
+</html>
